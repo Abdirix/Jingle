@@ -16,6 +16,7 @@ spec:
         app: jinglescheduler
     spec:
       restartPolicy: Never
+      serviceAccountName: jinglescheduler
       containers:
       - name: jinglescheduler
         image: yixuannine/jinglescheduler:latest

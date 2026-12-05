@@ -1,0 +1,10 @@
+.git
+.gitignore
+__pycache__
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+workdirs
+**/workdirs*

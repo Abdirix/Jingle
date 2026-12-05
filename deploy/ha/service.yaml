@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: jingle-service
+  namespace: jingle-system
+  labels:
+    app: jingle-autoscaler
+spec:
+  selector:
+    app: jingle-autoscaler
+    jingle.io/active: "true"
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 10000
+      targetPort: grpc
+---
+# Compatibility DNS name for existing clients in the default namespace.
+apiVersion: v1
+kind: Service
+metadata:
+  name: jingle-service
+  namespace: default
+spec:
+  type: ExternalName
+  externalName: jingle-service.jingle-system.svc.cluster.local

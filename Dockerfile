@@ -1,23 +1,25 @@
-FROM python:3.7.11-slim-buster
+FROM python:3.11-slim-bookworm
 
 # Set up the development environment
 WORKDIR /Jingle
 
 # Install extra packages
-RUN apt update && \
-    apt install nano
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
 # Install dependencies and numpy (for dragonfly)
 COPY requirements.txt setup.py ./
-RUN pip install -U pip && \
-    pip install --no-cache-dir numpy==1.21.2 && \
-    pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --no-cache-dir --upgrade pip && \
+    python -m pip install --no-cache-dir -r requirements.txt
 
-# Expose ports for Scheduler (grpc)
+# Expose ports for Scheduler (gRPC) and controller health.
 ENV PORT 10000
 EXPOSE $PORT
+EXPOSE 8080
 
 # Copy the significant files
+COPY __init__.py ./
 COPY worker ./worker/
 COPY utility ./utility/
 COPY scheduler ./scheduler/
@@ -27,9 +29,18 @@ COPY real_experiments ./real_experiments/
 # Install Jingle project
 RUN pip install -e .
 
+# The scheduler only needs to write its experiment workdir.  Do not run the
+# Kubernetes client with root privileges in a cluster.
+RUN useradd --create-home --uid 10001 jingle && \
+    mkdir -p /Jingle/workdirs && chown -R jingle:jingle /Jingle
+USER 10001:10001
+
 ENV PYTHONUNBUFFERED 1
 
-ENV PYTHONPATH "${PYTHONPATH}:/"
+# The legacy drivers import their experiment-specific ``env_gen`` as a
+# top-level module. Include both directories explicitly so a clean container
+# has deterministic imports (CA is the default for the generic driver).
+ENV PYTHONPATH "/:/Jingle/real_experiments/ca:/Jingle/real_experiments/ws:/Jingle:${PYTHONPATH}"
 
 ENV Jingle_SERVICE_SERVICE_PORT 10000
 #ENV Jingle_SERVICE_SERVICE_HOST dns:///127.0.0.1

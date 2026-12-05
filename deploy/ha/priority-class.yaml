@@ -1,0 +1,8 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: jingle-control-plane
+value: 1000000000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: Keeps the Jingle autoscaler available during worker pressure.

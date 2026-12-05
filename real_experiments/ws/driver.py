@@ -18,6 +18,7 @@ from Jingle.utility.allocation_timeouts import AllocExpirationEventSource
 from Jingle.utility.grpc.utility_event_source import UtilityEventSource
 from Jingle.utility.kube_manager import KubernetesManager
 from Jingle.utility.info_write_load_utils import write_experiment_info_to_files
+from Jingle.utility.ha_runtime import mark_controller_ready, run_with_ha
 from Jingle.scheduler.core.performance_recorder import PerformanceRecorder, PerformanceRecorderBank
 from Jingle.scheduler.logger.data_logger_bank import DataLoggerBank
 from Jingle.scheduler.logger.data_logger import DataLogger
@@ -104,8 +105,7 @@ def main():
 
     # Create directories where we will store experimental results =================================
     # hardcoded for dummy experiments
-    # num_resources = framework_manager.get_cluster_resources()
-    num_resources = framework_manager.get_cluster_resources() * 6
+    num_resources = framework_manager.get_cluster_resources()
     experiment_workdir = 'workdirs/%s_%s_%d_%s_%s' % (args.policy, args.env_descr, num_resources,
                                                       args.cluster_type, SCRIPT_TIME_STR)
     if not os.path.exists(experiment_workdir):
@@ -220,6 +220,7 @@ def main():
     # Create event sources =========================================================================
     for s in event_sources:
         event_loop.create_task(s.event_generator())
+    mark_controller_ready()
     try:
         event_loop.run_until_complete(Jingle.scheduler_loop())
     finally:
@@ -227,4 +228,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    run_with_ha(main)

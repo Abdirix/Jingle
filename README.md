@@ -1,6 +1,19 @@
 # Jingle: IoT-Informed Autoscaling for Efficient Resource Management in Edge Computing
 Yixuan Wang, Abhishek Chandra and Jon Weissman 
 
+## About this fork
+
+This repository preserves the history and GPL-3.0 license of the
+[original Jingle research artifact](https://github.com/YixuanJiujiu/Jingle).
+The original autoscaler and research are credited to the authors above.
+
+The Abdirix fork extends Jingle with a Raspberry Pi/K3s high-availability
+deployment path: Kubernetes Lease-based leader election, stale-leader
+fencing, atomic scheduler checkpoints, health endpoints, dynamic worker
+capacity discovery, disruption controls, and deployment/runbook manifests.
+The fork also includes focused unit tests for leadership, checkpoint, and
+health behavior.
+
 Edge computing is increasingly applied to various systems for its proximity to end-users and data sources. To facili-
 tate the deployment of diverse edge-native applications, container technology has emerged as a favored solution due to
 its simplicity in development and resource management. However, deploying edge applications at scale can quickly
@@ -34,6 +47,24 @@ This Jingle experiments focus on two edge native applications:
 The workload generators for the applications are different. Switching workload generator require re-modify the images of
 Jingle scheduler, thus we provide the guide to run experiments of coding assignment. You can simply modify the
 worker/workload/driver.py to switch the workload generator and re-build the images of Jingle scheduler.
+
+## Raspberry Pi / K3s high availability
+
+The production-oriented HA path runs three autoscaler Pods across three K3s
+server Pis. Kubernetes Lease election permits one active scheduler, standby
+Pods take over after failure, scale writes are fenced to the current leader,
+and scheduler checkpoints are stored on a shared ReadWriteMany volume. Worker
+capacity is recalculated from Ready, explicitly labelled worker nodes at every
+allocation round, so agent Pis can join or fail without restarting Jingle.
+
+See [deploy/ha/README.md](deploy/ha/README.md) for the K3s/etcd migration,
+LAN virtual IP, NFS storage, deployment, rollback, and failover test procedure.
+
+Run the focused HA tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## Data Traces
 

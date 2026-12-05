@@ -1,0 +1,141 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jingle-autoscaler
+  namespace: jingle-system
+  labels:
+    app: jingle-autoscaler
+    app.kubernetes.io/name: jingle-autoscaler
+spec:
+  replicas: 3
+  minReadySeconds: 5
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: jingle-autoscaler
+  template:
+    metadata:
+      labels:
+        app: jingle-autoscaler
+        app.kubernetes.io/name: jingle-autoscaler
+        jingle.io/active: "false"
+    spec:
+      serviceAccountName: jingle-autoscaler
+      priorityClassName: jingle-control-plane
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        jingle.io/role: control-plane
+      tolerations:
+        - key: jingle.io/role
+          operator: Equal
+          value: control-plane
+          effect: NoSchedule
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: jingle-autoscaler
+      containers:
+        - name: autoscaler
+          image: jingle-autoscaler
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/Jingle/real_experiments/ca/driver.py"]
+          args: ["--policy", "jingle", "--cluster-type", "k3s", "--env-descr", "test1", "--real-or-dummy", "real"]
+          env:
+            - name: JINGLE_HA_ENABLED
+              value: "true"
+            - name: JINGLE_EXIT_ON_LEADERSHIP_LOSS
+              value: "true"
+            - name: JINGLE_LEASE_NAME
+              value: jingle-autoscaler-leader
+            - name: JINGLE_LEASE_DURATION_SECONDS
+              value: "15"
+            - name: JINGLE_RENEW_DEADLINE_SECONDS
+              value: "10"
+            - name: JINGLE_RETRY_PERIOD_SECONDS
+              value: "2"
+            - name: JINGLE_API_REQUEST_TIMEOUT_SECONDS
+              value: "2"
+            - name: JINGLE_SCALE_REQUEST_TIMEOUT_SECONDS
+              value: "2"
+            - name: JINGLE_TARGET_NAMESPACE
+              value: default
+            - name: JINGLE_REQUIRE_MANAGED_LABEL
+              value: "true"
+            - name: JINGLE_WORKER_SELECTOR
+              value: jingle.io/role=worker,jingle.io/validated=true
+            - name: JINGLE_CHECKPOINT_DIR
+              value: /var/lib/jingle/checkpoints
+            - name: JINGLE_CHECKPOINT_ID
+              value: ca-jingle
+            - name: JINGLE_CHECKPOINT_INTERVAL_SECONDS
+              value: "30"
+            - name: JINGLE_CHECKPOINT_MAX_AGE_SECONDS
+              value: "600"
+            - name: JINGLE_RECOVERY_WARMUP_ROUNDS
+              value: "1"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          ports:
+            - name: grpc
+              containerPort: 10000
+            - name: health
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: checkpoints
+              mountPath: /var/lib/jingle/checkpoints
+            - name: workdir
+              mountPath: /Jingle/workdirs
+      volumes:
+        - name: checkpoints
+          persistentVolumeClaim:
+            claimName: jingle-checkpoints
+        - name: workdir
+          emptyDir: {}

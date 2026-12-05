@@ -37,10 +37,14 @@ class GRPCPublisher():
         """
         self.client_id = client_id
         if ip is None:
-            # If ip is not specified, assume running inside k8s cluster and find the service
-            ip = os.environ['Jingle_SERVICE_SERVICE_HOST']
+            # Prefer explicit DNS so clients can reach the HA Service across
+            # namespaces. Preserve the legacy Service-injected variable.
+            ip = os.getenv('JINGLE_GRPC_HOST') or \
+                 os.getenv('Jingle_SERVICE_SERVICE_HOST') or \
+                 'jingle-service.jingle-system.svc.cluster.local'
         if port is None:
-            port = os.environ['Jingle_SERVICE_SERVICE_PORT']
+            port = os.getenv('JINGLE_GRPC_PORT') or \
+                   os.getenv('Jingle_SERVICE_SERVICE_PORT') or '10000'
         self.ip = ip
         self.port = port
         self.timeout = timeout

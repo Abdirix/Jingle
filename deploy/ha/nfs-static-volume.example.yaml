@@ -1,0 +1,19 @@
+# Use this only when the NAS does not have a dynamic NFS StorageClass.
+# Replace both REPLACE_* values, remove storageClassName from checkpoint-pvc.yaml,
+# and set volumeName: jingle-checkpoints in that PVC before applying it.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: jingle-checkpoints
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  mountOptions:
+    - hard
+    - nfsvers=4.1
+  nfs:
+    server: REPLACE_WITH_NAS_IP
+    path: REPLACE_WITH_NFS_EXPORT

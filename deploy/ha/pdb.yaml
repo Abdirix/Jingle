@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: jingle-autoscaler
+  namespace: jingle-system
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: jingle-autoscaler

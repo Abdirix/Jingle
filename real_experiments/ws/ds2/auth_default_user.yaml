@@ -1,21 +1,55 @@
-kind: ClusterRole
-apiVersion: rbac.authorization.k8s.io/v1
+# See the coding-assignment manifest for the least-privilege Jingle roles.
+apiVersion: v1
+kind: ServiceAccount
 metadata:
-  name: all-permissions
-rules:
-- apiGroups: ["", "apps", "extensions"]
-  resources: ["*"]
-  verbs: ["*"]
+  name: jinglescheduler
+  namespace: default
 ---
-kind: ClusterRoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
 metadata:
-  name: all-permissions-rb
+  name: jinglescheduler-scale
+  namespace: default
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments", "deployments/scale"]
+  verbs: ["get", "list", "watch", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jinglescheduler-scale
+  namespace: default
 subjects:
 - kind: ServiceAccount
-  name: default
+  name: jinglescheduler
+  namespace: default
+roleRef:
+  kind: Role
+  name: jinglescheduler-scale
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: jinglescheduler-observer
+rules:
+- apiGroups: [""]
+  resources: ["nodes", "nodes/status", "pods"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["coordination.k8s.io"]
+  resources: ["leases"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: jinglescheduler-observer
+subjects:
+- kind: ServiceAccount
+  name: jinglescheduler
   namespace: default
 roleRef:
   kind: ClusterRole
-  name: all-permissions
+  name: jinglescheduler-observer
   apiGroup: rbac.authorization.k8s.io
